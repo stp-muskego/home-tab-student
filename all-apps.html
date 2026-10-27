@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All Apps — Home Page overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#1F2733; --muted:#5F6875; --line:#E3E6EA; --accent:#1E48B8; --bg:#F6F7F9; --yes:#1E7A4C; }
+  *,*::before,*::after{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--ink);
+       font-family:"Inter",system-ui,-apple-system,sans-serif; padding:32px 20px 60px;}
+  .wrap{max-width:980px; margin:0 auto;}
+  h1{font-size:22px; margin:0 0 4px; letter-spacing:-.01em;}
+  .lede{color:var(--muted); font-size:13.5px; margin:0 0 26px; line-height:1.5;}
+  h2{font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+     color:var(--muted); margin:28px 0 10px;}
+
+  .boards{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px;}
+  .board{display:block; background:#fff; border:1px solid var(--line); border-radius:14px;
+         padding:14px 16px; text-decoration:none; color:var(--ink);
+         transition:border-color 120ms ease, box-shadow 120ms ease;}
+  .board:hover{border-color:var(--accent); box-shadow:0 4px 14px rgba(30,72,184,.10);}
+  .board .t{font-size:15px; font-weight:600;}
+  .board .s{font-size:12px; color:var(--muted); margin-top:3px;}
+  .board .p{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px;
+            color:var(--accent); margin-top:8px;}
+
+  table{width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line);
+        border-radius:14px; overflow:hidden; font-size:13.5px;}
+  th,td{padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:middle;}
+  th{font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+     color:var(--muted); background:#FAFBFC;}
+  th.c,td.c{text-align:center; width:74px;}
+  tr:last-child td{border-bottom:0;}
+  .app{display:flex; align-items:center; gap:10px;}
+  .app img{width:26px; height:26px; border-radius:7px; flex:0 0 auto;}
+  .app .ph{width:26px; height:26px; border-radius:7px; background:var(--line); flex:0 0 auto;}
+  .app a{color:var(--ink); text-decoration:none; font-weight:600;}
+  .app a:hover{color:var(--accent); text-decoration:underline;}
+  .sub{color:var(--muted); font-size:12px;}
+  .yes{color:var(--yes); font-weight:700;}
+  .no{color:#C3C8D0;}
+  .count td{font-weight:700; background:#FAFBFC;}
+  .err{background:#FDECEC; color:#8A1F1F; padding:14px 16px; border-radius:12px; font-size:13.5px;}
+  .stamp{color:var(--muted); font-size:12px; margin-top:16px;}
+  .scroll{overflow-x:auto;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>All Apps — Home Page overview</h1>
+  <p class="lede">Every app on the student Home Page, and which grades see it. This page reads the
+  app list straight from the live Home Page, so it's always current &mdash; add or move a tile there
+  and it shows up here automatically.</p>
+
+  <h2>Open each board</h2>
+  <div class="boards" id="boards"></div>
+
+  <h2>Every app</h2>
+  <div class="scroll"><div id="table">Loading&hellip;</div></div>
+  <p class="stamp" id="stamp"></p>
+</div>
+
+<script>
+/* The boards students actually get, matching the Google Admin settings
+   (one URL per class-year org unit). Edit here if Admin changes. */
+const BOARDS = [
+  { title:"2nd grade",     sub:"No games",   g:"2",        col:"2nd" },
+  { title:"3rd grade",     sub:"No games",   g:"35",       col:"3rd" },
+  { title:"4th–5th grade", sub:"With games", g:"35,games", col:"4th–5th" },
+  { title:"6th–8th grade", sub:"With games", g:"68,games", col:"6th–8th" },
+];
+
+const BASE = new URL("index.html", location.href).href;
+
+/* draw the board links */
+const boardsEl = document.getElementById("boards");
+BOARDS.forEach(b => {
+  const a = document.createElement("a");
+  a.className = "board"; a.target = "_blank"; a.rel = "noopener";
+  a.href = BASE + "?g=" + b.g;
+  a.innerHTML = '<div class="t"></div><div class="s"></div><div class="p"></div>';
+  a.querySelector(".t").textContent = b.title;
+  a.querySelector(".s").textContent = b.sub;
+  a.querySelector(".p").textContent = "?g=" + b.g;
+  boardsEl.appendChild(a);
+});
+
+/* Same visibility rule the Home Page uses, so this page can never
+   disagree with what students actually see. */
+const EXCLUSIVE = ["2"];
+function visibleFor(tile, groups){
+  if (groups.some(g => EXCLUSIVE.includes(g)))
+    return !!tile.groups && tile.groups.some(g => groups.includes(g));
+  if (!tile.groups) return true;
+  return tile.groups.some(g => groups.includes(g));
+}
+
+/* pull a `const NAME = <literal>;` block out of the Home Page source */
+function extract(src, name, open, close){
+  const start = src.indexOf("const " + name + " = " + open);
+  if (start < 0) throw new Error("Couldn't find " + name + " in index.html");
+  const body = src.indexOf(open, start);
+  const end = src.indexOf("\n  " + close + ";", body);
+  if (end < 0) throw new Error("Couldn't find the end of " + name);
+  return src.slice(body, end + 3 + close.length);   // "\n  " + the closing bracket
+}
+
+fetch(BASE + "?t=" + Date.now(), { cache:"no-store" })
+  .then(r => { if (!r.ok) throw new Error("index.html returned " + r.status); return r.text(); })
+  .then(src => {
+    const TILES = Function('"use strict"; return (' + extract(src,"TILES","[","]") + ');')();
+    const ICONS = Function('"use strict"; return (' + extract(src,"ICONS","{","}") + ');')();
+
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+    ["App","What it is"].forEach(h => { const th = document.createElement("th"); th.textContent = h; head.appendChild(th); });
+    BOARDS.forEach(b => { const th = document.createElement("th"); th.className = "c"; th.textContent = b.col; head.appendChild(th); });
+
+    const body = table.createTBody();
+    const counts = BOARDS.map(() => 0);
+    TILES.forEach(t => {
+      const row = body.insertRow();
+      const app = row.insertCell();
+      app.innerHTML = '<div class="app"></div>';
+      const box = app.firstChild;
+      if (t.icon && ICONS[t.icon]){
+        const img = document.createElement("img"); img.alt = ""; img.src = ICONS[t.icon]; box.appendChild(img);
+      } else {
+        const ph = document.createElement("span"); ph.className = "ph"; box.appendChild(ph);
+      }
+      const link = document.createElement("a");
+      link.href = t.url; link.target = "_blank"; link.rel = "noopener"; link.textContent = t.name;
+      box.appendChild(link);
+
+      const sub = row.insertCell(); sub.className = "sub"; sub.textContent = t.sub || "";
+
+      BOARDS.forEach((b, i) => {
+        const on = visibleFor(t, b.g.split(","));
+        if (on) counts[i]++;
+        const c = row.insertCell(); c.className = "c";
+        c.innerHTML = on ? '<span class="yes">&#10003;</span>' : '<span class="no">&mdash;</span>';
+      });
+    });
+
+    const total = body.insertRow(); total.className = "count";
+    total.insertCell().textContent = "Apps on each board";
+    total.insertCell();
+    counts.forEach(n => { const c = total.insertCell(); c.className = "c"; c.textContent = n; });
+
+    const holder = document.getElementById("table");
+    holder.replaceChildren(table);
+    document.getElementById("stamp").textContent =
+      TILES.length + " apps total · read live from index.html at " +
+      new Date().toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+  })
+  .catch(err => {
+    document.getElementById("table").innerHTML =
+      '<div class="err">Couldn\'t read the app list: ' + err.message +
+      '. This page has to sit in the same folder as index.html on GitHub Pages.</div>';
+  });
+</script>
+</body>
+</html>
