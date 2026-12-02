@@ -141,10 +141,20 @@
 
   /* ---------- shortcut grid ---------- */
   .board{
-    width:100%; max-width:640px;
-    display:grid; grid-template-columns:repeat(6,1fr);
+    /* --cols and --colw are set by the student's Layout choice */
+    --cols:6; --colw:107px;
+    width:100%; max-width:min(calc(var(--cols) * var(--colw)), calc(100vw - 32px));
+    display:grid; grid-template-columns:repeat(var(--cols), minmax(0,1fr));
     gap:10px 2px;
   }
+  /* compact: smaller icons, tighter spacing, same look */
+  body.compact .board{--colw:86px; gap:2px 0;}
+  body.compact .tile{padding:9px 2px 8px; gap:7px;}
+  body.compact .badge{width:42px; height:42px;}
+  body.compact .badge .mono{font-size:20px;}
+  body.compact .badge.fav img{width:25px; height:25px;}
+  body.compact .add-tile .badge svg{width:18px; height:18px;}
+  body.compact .label{font-size:10.5px; max-width:78px;}
   .tile{
     position:relative;
     display:flex; flex-direction:column; align-items:center; gap:10px;
@@ -193,6 +203,74 @@
     transform:translateX(-50%); border:5px solid transparent;
     border-top-color:rgba(24,30,40,.96);}
   .tile:hover .tip,.tile:focus-visible .tip{opacity:1; transform:translate(-50%,0);}
+
+  /* ---------- student-added shortcuts ---------- */
+  .badge .mono{border-radius:14px;}
+  .badge.fav{
+    background:#fff; border-radius:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .badge.fav img{width:32px; height:32px;}
+  .badge.fav .mono{border-radius:14px;}
+
+  .tile.add-tile{border:0; background:transparent; font:inherit; cursor:pointer;}
+  .add-tile .badge{
+    box-sizing:border-box; border:2px dashed rgba(95,104,117,.45); border-radius:14px;
+    display:flex; align-items:center; justify-content:center;
+    color:rgba(95,104,117,.85); filter:none;
+  }
+  .add-tile .badge svg{width:22px; height:22px; fill:none; stroke:currentColor;
+    stroke-width:2.2; stroke-linecap:round;}
+  .add-tile .label{opacity:.8;}
+  .add-tile:hover .label{opacity:1;}
+  body.photo .add-tile .badge, body.lt .add-tile .badge{
+    border-color:rgba(255,255,255,.7); color:rgba(255,255,255,.92);}
+  .add-tile[hidden]{display:none;}
+
+  .tile .rm{
+    position:absolute; top:6px; right:8px; z-index:4;
+    height:20px; min-width:20px; padding:0; border-radius:999px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(24,30,40,.82); color:#fff;
+    font-size:12px; font-weight:600; line-height:1; letter-spacing:.01em;
+    opacity:0; transition:opacity 120ms ease, background 120ms ease;
+    cursor:pointer; text-shadow:none;
+  }
+  .tile:hover .rm, .tile:focus-visible .rm{opacity:1;}
+  .tile .rm:hover{background:#1F2733;}
+  .tile.confirm .rm{opacity:1; background:#C0392B; padding:0 9px; right:2px;}
+  .tile.confirm .tip{display:none;}
+
+  /* add-a-shortcut dialog */
+  .add-dlg{
+    border:0; padding:20px 22px 18px; width:320px; max-width:calc(100vw - 32px);
+    border-radius:20px; background:#fff; color:var(--ink);
+    box-shadow:0 2px 6px rgba(10,14,20,.08), 0 24px 60px rgba(10,14,20,.28);
+  }
+  .add-dlg::backdrop{background:rgba(12,16,22,.38);}
+  .add-dlg h2{
+    margin:0 0 14px; font-size:10.5px; font-weight:700; letter-spacing:.13em;
+    text-transform:uppercase; color:var(--muted);
+  }
+  .add-dlg label{display:block; font-size:12px; font-weight:600; margin:0 0 5px;}
+  .add-dlg input{
+    box-sizing:border-box; width:100%; margin:0 0 12px;
+    border:1px solid var(--line); border-radius:10px; background:#F7F8FA;
+    padding:9px 11px; font:inherit; font-size:14px; color:var(--ink);
+  }
+  .add-dlg input:focus{outline:none; border-color:var(--ring); background:#fff;
+    box-shadow:0 0 0 3px rgba(143,176,224,.35);}
+  .add-err{min-height:16px; margin:-4px 0 8px; font-size:12px; color:#C0392B;}
+  .add-note{margin:0 0 14px; font-size:11.5px; line-height:1.45; color:var(--muted);}
+  .add-btns{display:flex; justify-content:flex-end; gap:8px;}
+  .add-btns button{
+    border:0; border-radius:9px; padding:9px 16px; cursor:pointer;
+    font:inherit; font-size:13px; font-weight:600;
+  }
+  .add-cancel{background:#EEF0F3; color:var(--ink);}
+  .add-cancel:hover{background:#E3E6EA;}
+  .add-ok{background:var(--accent); color:#fff;}
+  .add-ok:hover{background:#173A96;}
 
   /* ---------- waffle ---------- */
   /* ---- top bar: Images link, waffle, account (pinned top-right) ---- */
@@ -305,6 +383,12 @@
     font-size:13.5px; font-weight:500; transition:background 110ms ease;
   }
   .util-item:hover{background:rgba(31,39,51,.055);}
+  button.util-item{border:0; background:transparent; font:inherit; font-size:13.5px;
+    text-align:left; cursor:pointer;}
+  button.util-item[hidden]{display:none;}
+  button.util-item:disabled{opacity:.5; cursor:default; background:transparent;}
+  .util-add-txt{display:flex; flex-direction:column; line-height:1.25;}
+  .util-add-txt small{font-size:11px; font-weight:400; color:var(--muted);}
   .util-ico{
     width:30px; height:30px; border-radius:9px; flex:0 0 auto;
     background:var(--accent); color:#fff;
@@ -612,6 +696,14 @@
   .cust-opt.sel .chk{border-color:var(--accent); background:var(--accent);}
   .cust-opt.sel .chk::after{content:""; width:5px; height:5px; border-radius:50%; background:#fff;}
   .cust-rule{height:1px; background:var(--line); margin:6px 11px;}
+  .lay-cols{display:grid; grid-template-columns:repeat(7,1fr); gap:3px; padding:2px 9px 6px;}
+  .lay-cols button{
+    border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer;
+    font:inherit; font-size:12.5px; font-weight:600; color:var(--ink);
+    padding:6px 0; transition:background 110ms ease, border-color 110ms ease;
+  }
+  .lay-cols button:hover{background:rgba(31,39,51,.055);}
+  .lay-cols button.sel{background:var(--accent); border-color:var(--accent); color:#fff;}
 
   /* waffle icon fallback when a favicon can't load */
   .wfallback{
@@ -700,6 +792,12 @@
           </span>
           <span>Camera</span>
         </a>
+        <button type="button" class="util-item util-add" id="addShortcut" role="menuitem">
+          <span class="util-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </span>
+          <span class="util-add-txt">Add a shortcut<small id="addShortcutNote"></small></span>
+        </button>
         <div class="util-rule"></div>
         <a class="util-item" href="https://myaccount.google.com" role="menuitem">
           <span class="util-ico util-ico-g">
@@ -754,6 +852,22 @@
   </div>
 
   <main class="board" id="board"></main>
+
+  <dialog class="add-dlg" id="addDlg" aria-labelledby="addTitle">
+    <form id="addForm" novalidate>
+      <h2 id="addTitle">Add a shortcut</h2>
+      <label for="addUrl">Web address</label>
+      <input type="text" id="addUrl" placeholder="e.g. khanacademy.org" autocomplete="off" spellcheck="false" inputmode="url">
+      <label for="addName">Name</label>
+      <input type="text" id="addName" placeholder="Optional" maxlength="22" autocomplete="off">
+      <div class="add-err" id="addErr" role="alert"></div>
+      <p class="add-note">Saved on this Chromebook only. School filtering still applies.</p>
+      <div class="add-btns">
+        <button type="button" class="add-cancel" id="addCancel">Cancel</button>
+        <button type="submit" class="add-ok">Add</button>
+      </div>
+    </form>
+  </dialog>
   <p class="foot" id="foot"></p>
 
   <div class="verse-wrap" id="verseWrap">
@@ -781,7 +895,7 @@
   </div>
 
   <div class="cust-wrap" id="custWrap">
-    <button class="cust-btn" id="custBtn" aria-label="Change background" aria-expanded="false" title="Change background">
+    <button class="cust-btn" id="custBtn" aria-label="Customize" aria-expanded="false" title="Background and layout">
       <svg viewBox="0 0 24 24"><path d="M3 17.5V21h3.5L17 10.5 13.5 7 3 17.5z"/><path d="M15.2 5.3l1.9-1.9a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2l-1.9 1.9"/></svg>
     </button>
     <div class="cust-panel" id="custPanel" role="menu">
@@ -796,6 +910,7 @@
         </div>
         <button class="cust-nav" data-goto="viewColors" role="menuitem"><span class="chk"></span>Colors<span class="chev">&#8250;</span></button>
         <div class="cust-rule"></div>
+        <button class="cust-nav" data-goto="viewLayout" role="menuitem"><span class="chk-spacer"></span>App layout<span class="chev">&#8250;</span></button>
         <button class="cust-nav" data-goto="viewTheme" role="menuitem"><span class="chk-spacer"></span>Themes<span class="chev">&#8250;</span></button>
         <div class="cust-rule"></div>
         <button class="cust-reset" id="custReset" role="menuitem">Reset to default</button>
@@ -824,6 +939,17 @@
           <input type="text" id="hexBox" placeholder="#RRGGBB" maxlength="7" spellcheck="false" aria-label="Paste a hex colour">
         </div>
         <div class="cust-note">Pick from the wheel, or paste a hex code.</div>
+      </div>
+
+      <!-- app layout -->
+      <div class="cust-view" id="viewLayout" hidden>
+        <button class="cust-back" data-goto="viewMain">&#8249; Background</button>
+        <div class="cust-head">Size</div>
+        <button class="cust-opt" data-size="comfortable" role="menuitem"><span class="chk"></span>Comfortable</button>
+        <button class="cust-opt" data-size="compact" role="menuitem"><span class="chk"></span>Compact</button>
+        <div class="cust-rule"></div>
+        <div class="cust-head">Apps across</div>
+        <div class="lay-cols" id="layCols"></div>
       </div>
 
       <!-- themes -->
@@ -968,26 +1094,72 @@
     }catch(e){ return []; }
   }
   function saveTileOrder(){
-    const names = Array.from(board.querySelectorAll(".tile")).map(el=>el.dataset.name);
+    const names = Array.from(board.querySelectorAll(".tile:not(.add-tile)")).map(el=>el.dataset.name);
     try{ localStorage.setItem(TILE_ORDER_KEY, JSON.stringify(names)); }catch(e){}
+  }
+
+  /* ---- student-added shortcuts ---------------------------------
+     Works like a bookmark: a name and a web address, saved in this
+     student's browser on this Chromebook only. Nothing is uploaded and
+     no one else sees it. GoGuardian still filters wherever the link
+     goes. The icon is the site's own favicon, or a letter if it has
+     none -- students can't upload pictures.
+       CUSTOM_MAX          how many a student can add
+       CUSTOM_OFF_FOR      groups that don't get the + button at all,
+                           e.g. ["2"] to keep 2nd grade's board fixed
+     Reset to default leaves these alone on purpose -- a student fixing
+     their background shouldn't lose their links. Each one has its own
+     remove button. */
+  const CUSTOM_KEY = "customTiles";
+  const CUSTOM_MAX = 6;
+  const CUSTOM_OFF_FOR = [];
+  const CUSTOM_ON = !GROUPS.some(g => CUSTOM_OFF_FOR.includes(g));
+
+  function loadCustom(){
+    try{
+      const a = JSON.parse(localStorage.getItem(CUSTOM_KEY)||"[]");
+      return Array.isArray(a) ? a.filter(c => c && c.id && c.name && /^https?:\/\//i.test(c.url)) : [];
+    }catch(e){ return []; }
+  }
+  function saveCustom(list){
+    try{ localStorage.setItem(CUSTOM_KEY, JSON.stringify(list)); return true; }catch(e){ return false; }
+  }
+  function hostOf(url){
+    try{ return new URL(url).hostname; }catch(e){ return ""; }
+  }
+  /* custom tiles carry custom:<id> as their key so a student naming
+     one "Gmail" can't collide with the real Gmail tile's saved spot */
+  function customToTile(c){
+    return { name:c.name, sub:hostOf(c.url).replace(/^www\./,""), url:c.url,
+             custom:true, key:"custom:"+c.id, id:c.id };
+  }
+  function faviconFor(url){
+    return "https://www.google.com/s2/favicons?domain=" + hostOf(url) + "&sz=64";
   }
 
   const board = document.getElementById("board");
 
   /* apply any saved order; tiles the student has never seen go last */
-  const shown = TILES.filter(visible);
+  const shown = TILES.filter(visible)
+    .concat(CUSTOM_ON ? loadCustom().map(customToTile) : []);
   const order = savedTileOrder();
   if (order.length){
     shown.sort((x,y)=>{
-      const ix = order.indexOf(x.name), iy = order.indexOf(y.name);
+      const ix = order.indexOf(x.key || x.name), iy = order.indexOf(y.key || y.name);
       return (ix === -1 ? Infinity : ix) - (iy === -1 ? Infinity : iy);
     });
   }
 
-  shown.forEach(t => {
+  function letterTile(badge, name){
+    const m = document.createElement("span");
+    m.className = "mono"; m.textContent = name.charAt(0).toUpperCase();
+    badge.replaceChildren(m);
+  }
+
+  function makeTile(t){
     const a = document.createElement("a");
     a.className = "tile"; a.href = t.url; a.setAttribute("aria-label", t.name);
-    a.dataset.name = t.name;
+    a.dataset.name = t.key || t.name;
     a.draggable = true;
 
     const badge = document.createElement("span"); badge.className = "badge";
@@ -996,12 +1168,21 @@
        site's own icon fetched live, otherwise a plain lettered tile.
        That means you can add an app with just a name, url and domain --
        no icon file needed -- and it still looks finished. */
-    if (t.icon && ICONS[t.icon]){
+    if (t.custom){
+      /* small favicon on a white tile -- favicons are often tiny, and
+         stretching one to full size looks blurry next to real logos */
+      badge.classList.add("fav");
+      const img = document.createElement("img"); img.alt = ""; img.loading = "lazy";
+      img.draggable = false;
+      img.src = faviconFor(t.url);
+      img.onerror = function(){ letterTile(badge, t.name); };
+      badge.appendChild(img);
+    } else if (t.icon && ICONS[t.icon]){
       const img = document.createElement("img"); img.alt = ""; img.src = ICONS[t.icon];
       img.draggable = false;
       badge.appendChild(img);
     } else {
-      const host = t.domain || (function(){ try{ return new URL(t.url).hostname; }catch(e){ return ""; } })();
+      const host = t.domain || hostOf(t.url);
       const img = document.createElement("img"); img.alt = ""; img.loading = "lazy";
       img.draggable = false;
       img.src = "https://unavatar.io/" + host + "?fallback=false";
@@ -1009,11 +1190,7 @@
         const alt = document.createElement("img"); alt.alt = ""; alt.loading = "lazy";
         alt.draggable = false;
         alt.src = "https://www.google.com/s2/favicons?domain=" + host + "&sz=128";
-        alt.onerror = function(){
-          const m = document.createElement("span");
-          m.className = "mono"; m.textContent = t.name.charAt(0);
-          badge.replaceChildren(m);
-        };
+        alt.onerror = function(){ letterTile(badge, t.name); };
         badge.replaceChildren(alt);
       };
       badge.appendChild(img);
@@ -1028,8 +1205,117 @@
       tip.className = "tip"; tip.textContent = t.sub;
       a.appendChild(tip);
     }
-    board.appendChild(a);
-  });
+
+    /* remove button: first click asks, second click removes. Moving
+       the mouse away cancels -- a stray click won't delete a link. */
+    if (t.custom){
+      const rm = document.createElement("span");
+      rm.className = "rm"; rm.setAttribute("role","button");
+      rm.setAttribute("aria-label", "Remove " + t.name);
+      rm.title = "Remove"; rm.textContent = "×";
+      rm.addEventListener("click", e=>{
+        e.preventDefault(); e.stopPropagation();
+        if (!a.classList.contains("confirm")){
+          a.classList.add("confirm"); rm.textContent = "Remove";
+          return;
+        }
+        saveCustom(loadCustom().filter(c => c.id !== t.id));
+        a.remove();
+        saveTileOrder();
+        refreshAddTile();
+      });
+      a.addEventListener("mouseleave", ()=>{
+        if (a.classList.contains("confirm")){
+          a.classList.remove("confirm"); rm.textContent = "×";
+        }
+      });
+      a.appendChild(rm);
+    }
+    return a;
+  }
+
+  shown.forEach(t => board.appendChild(makeTile(t)));
+
+  /* "Add a shortcut" lives in the top-right menu, under School tools,
+     so the board itself stays clean. It greys out once a student has
+     CUSTOM_MAX of them, and disappears for any CUSTOM_OFF_FOR group. */
+  const addTile = document.getElementById("addShortcut");
+  const addNote = document.getElementById("addShortcutNote");
+  function refreshAddTile(){
+    const n = loadCustom().length;
+    addTile.hidden = !CUSTOM_ON;
+    addTile.disabled = n >= CUSTOM_MAX;
+    addNote.textContent = n >= CUSTOM_MAX ? "Full — remove one first" : n + " of " + CUSTOM_MAX;
+  }
+  refreshAddTile();
+
+  /* ---- the add-a-shortcut dialog ---- */
+  (function(){
+    if (!CUSTOM_ON) return;
+    const dlg = document.getElementById("addDlg");
+    const form = document.getElementById("addForm");
+    const urlIn = document.getElementById("addUrl");
+    const nameIn = document.getElementById("addName");
+    const err = document.getElementById("addErr");
+
+    /* Accepts "khanacademy.org", "www.x.com/page", or a full https://
+       address. Anything that isn't an ordinary web page -- javascript:,
+       chrome://, file:, data: -- is turned away. */
+    function cleanUrl(raw){
+      let v = raw.trim();
+      if (!v) return null;
+      if (!/^https?:\/\//i.test(v)){
+        if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(v)) return null;   // other schemes
+        v = "https://" + v;
+      }
+      let u; try{ u = new URL(v); }catch(e){ return null; }
+      if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+      if (!u.hostname.includes(".") || /\s/.test(raw.trim())) return null;
+      return u.href;
+    }
+    function niceName(url){
+      const h = hostOf(url).replace(/^www\./,"");
+      const first = h.split(".")[0] || h;
+      return first.charAt(0).toUpperCase() + first.slice(1);
+    }
+
+    addTile.addEventListener("click", ()=>{
+      document.getElementById("utilPanel").classList.remove("open");
+      document.getElementById("utilBtn").setAttribute("aria-expanded","false");
+      form.reset(); err.textContent = "";
+      dlg.showModal();
+      urlIn.focus();
+    });
+    document.getElementById("addCancel").addEventListener("click", ()=> dlg.close());
+    /* click on the dimmed area outside the box closes it */
+    dlg.addEventListener("click", e=>{ if (e.target === dlg) dlg.close(); });
+
+    form.addEventListener("submit", e=>{
+      e.preventDefault();
+      const url = cleanUrl(urlIn.value);
+      if (!url){
+        err.textContent = "That doesn't look like a web address. Try something like khanacademy.org";
+        urlIn.focus(); return;
+      }
+      const list = loadCustom();
+      if (list.length >= CUSTOM_MAX){
+        err.textContent = "You already have " + CUSTOM_MAX + ". Remove one to add another."; return;
+      }
+      if (list.some(c => c.url === url)){
+        err.textContent = "That one is already on your page."; return;
+      }
+      const name = nameIn.value.trim().replace(/\s+/g," ").slice(0,22) || niceName(url);
+      const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), name, url };
+      list.push(c);
+      if (!saveCustom(list)){
+        err.textContent = "Couldn't save on this device."; return;
+      }
+      board.appendChild(makeTile(customToTile(c)));
+      saveTileOrder();
+      refreshAddTile();
+      dlg.close();
+    });
+  })();
 
   /* ---- drag to rearrange ---- */
   (function(){
@@ -1037,7 +1323,7 @@
 
     board.addEventListener("dragstart", e=>{
       const tile = e.target.closest(".tile");
-      if (!tile) return;
+      if (!tile || tile.classList.contains("add-tile")) return;
       dragEl = tile; moved = false;
       tile.classList.add("dragging");
       e.dataTransfer.effectAllowed = "move";
@@ -1049,7 +1335,7 @@
       if (!dragEl) return;
       e.preventDefault();
       const over = e.target.closest(".tile");
-      if (!over || over === dragEl) return;
+      if (!over || over === dragEl || over.classList.contains("add-tile")) return;
       const box = over.getBoundingClientRect();
       /* drop before or after depending on which half of the tile
          the cursor is on -- works across rows in a wrapped grid */
@@ -1357,7 +1643,7 @@
     }
     function mark(){
       const m = pref().mode;
-      panel.querySelectorAll(".cust-opt").forEach(b =>
+      panel.querySelectorAll(".cust-opt[data-mode]").forEach(b =>
         b.classList.toggle("sel", b.dataset.mode === m));
       /* "Keep current photo" is meaningless when a colour is showing */
       const onPhoto = (m === "rotate" || m === "lock" || SCENES.includes(m));
@@ -1398,6 +1684,55 @@
       if (h) applyCustom(h, true); else hexBox.classList.add("bad");
     });
 
+    /* ---- app layout: comfortable/compact and how many across ------
+       Rows are never limited -- the board just keeps going down.
+       Saved per student on this device; Reset to default puts it back
+       to Comfortable, 6 across. */
+    (function(){
+      const KEY = "tileLayout";
+      const COLS = [4,5,6,7,8,9,10];
+      const DEF = { size:"comfortable", cols:6 };
+      const boardEl = document.getElementById("board");
+      const colsBox = document.getElementById("layCols");
+      function get(){
+        try{
+          const v = JSON.parse(localStorage.getItem(KEY)||"{}");
+          return {
+            size: v.size === "compact" ? "compact" : "comfortable",
+            cols: COLS.includes(v.cols) ? v.cols : DEF.cols
+          };
+        }catch(e){ return Object.assign({}, DEF); }
+      }
+      function set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} }
+      COLS.forEach(n=>{
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = n; b.dataset.cols = n;
+        b.setAttribute("aria-label", n + " apps across");
+        colsBox.appendChild(b);
+      });
+      function apply(){
+        const v = get();
+        document.body.classList.toggle("compact", v.size === "compact");
+        boardEl.style.setProperty("--cols", v.cols);
+        panel.querySelectorAll(".cust-opt[data-size]").forEach(b =>
+          b.classList.toggle("sel", b.dataset.size === v.size));
+        colsBox.querySelectorAll("button").forEach(b =>
+          b.classList.toggle("sel", +b.dataset.cols === v.cols));
+      }
+      panel.querySelectorAll(".cust-opt[data-size]").forEach(b=>{
+        b.addEventListener("click", e=>{
+          e.stopPropagation();
+          const v = get(); v.size = b.dataset.size; set(v); apply();
+        });
+      });
+      colsBox.addEventListener("click", e=>{
+        const b = e.target.closest("button"); if (!b) return;
+        e.stopPropagation();
+        const v = get(); v.cols = +b.dataset.cols; set(v); apply();
+      });
+      apply();
+    })();
+
     /* ---- view navigation ---- */
     function showView(id){
       panel.querySelectorAll(".cust-view").forEach(v=>{ v.hidden = (v.id !== id); });
@@ -1421,13 +1756,13 @@
     /* ---- reset every stored preference on this device ---- */
     document.getElementById("custReset").addEventListener("click", e=>{
       e.stopPropagation();
-      ["bgPref","versePinned","searchEngine","quickNotes","wx2","tileOrder"].forEach(k=>{
+      ["bgPref","versePinned","searchEngine","quickNotes","wx2","tileOrder","tileLayout"].forEach(k=>{
         try{ localStorage.removeItem(k); }catch(err){}
       });
       location.reload();
     });
 
-    panel.querySelectorAll(".cust-opt").forEach(b => {
+    panel.querySelectorAll(".cust-opt[data-mode]").forEach(b => {
       b.addEventListener("click", e => {
         e.stopPropagation();
         const mode = b.dataset.mode;
@@ -1582,9 +1917,10 @@
         const row = document.createElement("div");
         row.className = "sg-item" + (i===active ? " active" : "");
         row.setAttribute("role","option");
-        row.innerHTML = '<img src="'+ICONS[t.icon]+'" alt="">'
+        row.innerHTML = '<img alt="">'
                       + '<span class="sg-name"></span>'
                       + '<span class="sg-sub"></span>';
+        row.querySelector("img").src = (t.icon && ICONS[t.icon]) ? ICONS[t.icon] : faviconFor(t.url);
         row.querySelector(".sg-name").textContent = t.name;
         row.querySelector(".sg-sub").textContent  = t.sub || "";
         row.addEventListener("mousedown", e => { e.preventDefault(); window.location.href = t.url; });
@@ -1595,7 +1931,10 @@
     input.addEventListener("input", () => {
       const v = input.value.trim().toLowerCase();
       if (v.length < 1){ close(); return; }
-      matches = TILES.filter(t => t.name.toLowerCase().includes(v)).slice(0,4);
+      /* only apps on this student's own board, plus any they added */
+      const pool = TILES.filter(visible)
+        .concat(CUSTOM_ON ? loadCustom().map(customToTile) : []);
+      matches = pool.filter(t => t.name.toLowerCase().includes(v)).slice(0,4);
       active = -1;
       if (matches.length) render(); else close();
     });

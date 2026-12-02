@@ -140,9 +140,55 @@
     .side-btn{width:40px; height:40px;}
     .shutter{width:60px; height:60px;}
   }
+
+  /* ---------- password lock ---------- */
+  .lock{
+    position:fixed; inset:0; z-index:100; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .lock[hidden]{display:none;}
+  .lock-box{width:100%; max-width:320px; text-align:center;}
+  .lock-box[hidden]{display:none;}
+  .lock-icon{font-size:34px; margin-bottom:10px;}
+  .lock-box h2{margin:0 0 6px; font-size:19px; font-weight:600;}
+  .lock-sub{margin:0 0 18px; font-size:13.5px; color:rgba(255,255,255,.6);}
+  .lock-row{display:flex; gap:8px;}
+  .lock-row input{
+    flex:1; min-width:0; border:1px solid rgba(255,255,255,.18); border-radius:10px;
+    background:rgba(255,255,255,.06); color:#fff; padding:11px 13px;
+    font:inherit; font-size:15px;
+    -webkit-text-security:disc;   /* hides the letters without Chrome offering to save a password */
+  }
+  .lock-row input:focus{outline:none; border-color:rgba(143,176,224,.8);
+    box-shadow:0 0 0 3px rgba(143,176,224,.25);}
+  .lock-row button{
+    border:0; background:var(--accent); color:#fff; border-radius:10px;
+    font:inherit; font-weight:600; font-size:14px; padding:0 18px; cursor:pointer;
+  }
+  .lock-row button:disabled{opacity:.55; cursor:default;}
+  .lock-msg{min-height:22px; margin:14px 0 0; font-size:14px; font-weight:500; color:#F2B8B3;}
+  .lock-box.shake{animation:lock-shake 360ms ease;}
+  @keyframes lock-shake{
+    0%,100%{transform:translateX(0);} 20%{transform:translateX(-9px);}
+    40%{transform:translateX(8px);} 60%{transform:translateX(-6px);} 80%{transform:translateX(4px);}
+  }
 </style>
 </head>
 <body>
+
+  <!-- covers the page until the password check says it's OK -->
+  <div class="lock" id="lock">
+    <form class="lock-box" id="lockForm" hidden autocomplete="off">
+      <div class="lock-icon">&#128274;</div>
+      <h2>Camera is locked</h2>
+      <p class="lock-sub">Ask your teacher for the password.</p>
+      <div class="lock-row">
+        <input type="text" id="lockIn" placeholder="Password" maxlength="40" spellcheck="false" aria-label="Password">
+        <button type="submit" id="lockGo">Unlock</button>
+      </div>
+      <p class="lock-msg" id="lockMsg" role="alert"></p>
+    </form>
+  </div>
 
   <div class="head">
     <div>
@@ -194,6 +240,88 @@
   <p class="foot-note">Photos download the instant you take them. Videos wait in the strip above until you tap their download arrow &mdash; up to three at a time. Close this tab when you're done; nothing is kept here.</p>
 
 <script>
+  /* =================================================================
+     PASSWORD LOCK
+     -----------------------------------------------------------------
+     The password lives in your Google Sheet, not in this file -- this
+     page only sends a guess and gets back yes or no, so it can't be
+     found by reading the page's code. Change the password, or switch
+     the lock off for a lesson, in the sheet.
+       LOCK_URL      the Apps Script web app address. Leave it "" and
+                     the camera has no lock at all.
+       Once a device unlocks, it stays unlocked until midnight.
+     ================================================================= */
+  const LOCK_URL = "https://script.google.com/macros/s/AKfycbwHxrDH7hhJmcZoF2zh__rHRNqkWd3OaSqo9OST8AZh_NSfxjWzgah4qD29mrx-GcKX/exec";
+
+  /* wrong-guess replies, in order; after the last one it cycles
+     through the final three */
+  const LOCK_LINES = [
+    "Nope.",
+    "Still nope.",
+    "Not even close.",
+    "Bold guess. Wrong, though.",
+    "Every guess gets written down, by the way.",
+    "Yes, including that one.",
+    "We can do this all day.",
+    "Ask your teacher. Seriously."
+  ];
+
+  function camLock(){
+    return new Promise(resolve=>{
+      const lock = document.getElementById("lock");
+      const form = document.getElementById("lockForm");
+      const input = document.getElementById("lockIn");
+      const go = document.getElementById("lockGo");
+      const msg = document.getElementById("lockMsg");
+      let tries = 0;
+
+      function finish(){ lock.hidden = true; resolve(); }
+      function stillUnlocked(){
+        try{ return +localStorage.getItem("camUnlockUntil") > Date.now(); }catch(e){ return false; }
+      }
+      function rememberUnlock(){
+        const d = new Date(); d.setHours(24,0,0,0);     // next midnight
+        try{ localStorage.setItem("camUnlockUntil", String(d.getTime())); }catch(e){}
+      }
+      function ask(param, value){
+        const u = new URL(LOCK_URL);
+        u.searchParams.set(param, value);
+        return fetch(u.toString()).then(r => r.json());
+      }
+      function showForm(note){
+        form.hidden = false;
+        if (note) msg.textContent = note;
+        input.focus();
+      }
+
+      if (!LOCK_URL || stillUnlocked()){ finish(); return; }
+
+      /* is the lock switched on in the sheet right now? */
+      ask("check", "1")
+        .then(j => { if (j && j.locked === false) finish(); else showForm(); })
+        .catch(() => showForm("Can't reach the password check. Try again in a minute."));
+
+      form.addEventListener("submit", e=>{
+        e.preventDefault();
+        const guess = input.value.trim();
+        if (!guess) return;
+        go.disabled = true; msg.textContent = "";
+        ask("p", guess)
+          .then(j=>{
+            if (j && j.ok){ rememberUnlock(); finish(); return; }
+            const n = LOCK_LINES.length;
+            const i = tries < n ? tries : n - 3 + ((tries - n) % 3);
+            tries++;
+            msg.textContent = LOCK_LINES[i];
+            form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+            input.select();
+          })
+          .catch(()=>{ msg.textContent = "Can't reach the password check. Try again in a minute."; })
+          .finally(()=>{ go.disabled = false; });
+      });
+    });
+  }
+
   const video    = document.getElementById("video");
   const canvas   = document.getElementById("canvas");
   const stage    = document.getElementById("stage");
@@ -276,6 +404,7 @@
      camera" button before anyone could press it. Waiting for a real
      click guarantees the prompt actually appears. */
   (async function init(){
+    await camLock();          // nothing below runs until it's unlocked
     await listCameras();
     let state = null;
     try{
