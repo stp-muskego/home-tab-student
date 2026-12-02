@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
   :root{
     --ink:#1F2733; --muted:#5F6875; --line:#E3E6EA;
@@ -167,6 +168,10 @@
   }
   .lock-row button:disabled{opacity:.55; cursor:default;}
   .lock-msg{min-height:22px; margin:14px 0 0; font-size:14px; font-weight:500; color:#F2B8B3;}
+  .lock-signin{display:flex; justify-content:center; min-height:44px;}
+  .lock-signin[hidden], .lock-pass[hidden]{display:none;}
+  .lock-who{margin:12px 0 0; font-size:12px; color:rgba(255,255,255,.45);}
+  .lock-who b{color:rgba(255,255,255,.75); font-weight:500;}
   .lock-box.shake{animation:lock-shake 360ms ease;}
   @keyframes lock-shake{
     0%,100%{transform:translateX(0);} 20%{transform:translateX(-9px);}
@@ -181,10 +186,14 @@
     <form class="lock-box" id="lockForm" hidden autocomplete="off">
       <div class="lock-icon">&#128274;</div>
       <h2>Camera is locked</h2>
-      <p class="lock-sub">Ask your teacher for the password.</p>
-      <div class="lock-row">
-        <input type="text" id="lockIn" placeholder="Password" maxlength="40" spellcheck="false" aria-label="Password">
-        <button type="submit" id="lockGo">Unlock</button>
+      <p class="lock-sub" id="lockSub">Ask your teacher for the password.</p>
+      <div class="lock-signin" id="lockSignin" hidden></div>
+      <div class="lock-pass" id="lockPass">
+        <div class="lock-row">
+          <input type="text" id="lockIn" placeholder="Password" maxlength="40" spellcheck="false" aria-label="Password">
+          <button type="submit" id="lockGo">Unlock</button>
+        </div>
+        <p class="lock-who" id="lockWho" hidden></p>
       </div>
       <p class="lock-msg" id="lockMsg" role="alert"></p>
     </form>
@@ -243,15 +252,27 @@
   /* =================================================================
      PASSWORD LOCK
      -----------------------------------------------------------------
-     The password lives in your Google Sheet, not in this file -- this
-     page only sends a guess and gets back yes or no, so it can't be
-     found by reading the page's code. Change the password, or switch
-     the lock off for a lesson, in the sheet.
-       LOCK_URL      the Apps Script web app address. Leave it "" and
-                     the camera has no lock at all.
+     The password lives in your Google Sheet ("Camera Lock"), not in
+     this file -- this page only sends a guess and gets back yes or no,
+     so it can't be found by reading the page's code. Change the
+     password, or switch the lock off for a lesson, in the sheet.
+
+     Students sign in with their school Google account first.
+       - On the sheet's "Allowed" tab?  They go straight in, no password.
+       - Not on it?  They get the password box, and every guess lands in
+         the Attempts tab with their email next to it.
+     Google checks who they are; this page never sees a Google password.
+
+       LOCK_URL          the Apps Script web app address. Leave it ""
+                         and the camera has no lock at all.
+       GOOGLE_CLIENT_ID  the sign-in ID from the school's Google Cloud
+                         project. Leave it "" to skip sign-in and go
+                         back to password-only.
        Once a device unlocks, it stays unlocked until midnight.
      ================================================================= */
   const LOCK_URL = "https://script.google.com/macros/s/AKfycbwHxrDH7hhJmcZoF2zh__rHRNqkWd3OaSqo9OST8AZh_NSfxjWzgah4qD29mrx-GcKX/exec";
+  const GOOGLE_CLIENT_ID = "445714111753-pneko5hfjo4gc0dvkc4hgndcnc012oft.apps.googleusercontent.com";
+  const SCHOOL_DOMAIN = "stpmuskego.org";
 
   /* wrong-guess replies, in order; after the last one it cycles
      through the final three */
@@ -261,19 +282,25 @@
     "Not even close.",
     "Bold guess. Wrong, though.",
     "Every guess gets written down, by the way.",
-    "Yes, including that one.",
+    "Right next to your name.",
     "We can do this all day.",
     "Ask your teacher. Seriously."
   ];
 
   function camLock(){
     return new Promise(resolve=>{
-      const lock = document.getElementById("lock");
-      const form = document.getElementById("lockForm");
-      const input = document.getElementById("lockIn");
-      const go = document.getElementById("lockGo");
-      const msg = document.getElementById("lockMsg");
+      const lock   = document.getElementById("lock");
+      const form   = document.getElementById("lockForm");
+      const sub    = document.getElementById("lockSub");
+      const signin = document.getElementById("lockSignin");
+      const pass   = document.getElementById("lockPass");
+      const who    = document.getElementById("lockWho");
+      const input  = document.getElementById("lockIn");
+      const go     = document.getElementById("lockGo");
+      const msg    = document.getElementById("lockMsg");
+      const NEED_SIGNIN = !!GOOGLE_CLIENT_ID;
       let tries = 0;
+      let idToken = "";
 
       function finish(){ lock.hidden = true; resolve(); }
       function stillUnlocked(){
@@ -283,21 +310,85 @@
         const d = new Date(); d.setHours(24,0,0,0);     // next midnight
         try{ localStorage.setItem("camUnlockUntil", String(d.getTime())); }catch(e){}
       }
-      function ask(param, value){
+      function ask(params){
         const u = new URL(LOCK_URL);
-        u.searchParams.set(param, value);
+        Object.keys(params).forEach(k => u.searchParams.set(k, params[k]));
         return fetch(u.toString()).then(r => r.json());
       }
+      /* read the email out of Google's signed note -- for display only;
+         the sheet's script is what actually checks it with Google */
+      function emailFrom(token){
+        try{
+          const b = token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+          return JSON.parse(decodeURIComponent(escape(atob(b)))).email || "";
+        }catch(e){ return ""; }
+      }
+
+      function showPassword(){
+        signin.hidden = true; pass.hidden = false;
+        sub.textContent = "Ask your teacher for the password.";
+        const email = emailFrom(idToken);
+        if (email){ who.hidden = false; who.innerHTML = "Signed in as <b></b>"; who.querySelector("b").textContent = email; }
+        input.focus();
+      }
+
+      /* Sign in with Google. Waits for Google's script to finish
+         loading, then draws its button. On a school Chromebook it's
+         one click, because the student is already signed into Chrome. */
+      function showSignin(note){
+        idToken = ""; pass.hidden = true; signin.hidden = false;
+        sub.textContent = "Sign in with your school account first.";
+        if (note) msg.textContent = note;
+        let waited = 0;
+        (function ready(){
+          if (window.google && google.accounts && google.accounts.id){
+            google.accounts.id.initialize({
+              client_id: GOOGLE_CLIENT_ID,
+              hd: SCHOOL_DOMAIN,
+              auto_select: true,
+              use_fedcm_for_prompt: true,
+              callback: r => {
+                const email = emailFrom(r.credential);
+                if (!email.toLowerCase().endsWith("@" + SCHOOL_DOMAIN)){
+                  msg.textContent = "Use your " + SCHOOL_DOMAIN + " account.";
+                  return;
+                }
+                idToken = r.credential; msg.textContent = "";
+                checkList();
+              }
+            });
+            signin.replaceChildren();
+            google.accounts.id.renderButton(signin, { theme:"filled_blue", size:"large", shape:"pill", text:"signin_with" });
+            return;
+          }
+          if ((waited += 200) > 10000){ msg.textContent = "Google sign-in didn't load. Try reloading the page."; return; }
+          setTimeout(ready, 200);
+        })();
+      }
+
+      /* signed in -- is this student on the Allowed list? */
+      function checkList(){
+        signin.hidden = true;
+        sub.textContent = "Checking\u2026";
+        ask({ t: idToken, list: "1" })
+          .then(j=>{
+            if (j && j.allowed){ rememberUnlock(); finish(); return; }
+            if (j && j.signin){ showSignin("Please sign in again."); return; }
+            showPassword();
+          })
+          .catch(()=>{ showPassword(); msg.textContent = "Can't reach the password check. Try again in a minute."; });
+      }
+
       function showForm(note){
         form.hidden = false;
-        if (note) msg.textContent = note;
-        input.focus();
+        if (NEED_SIGNIN) showSignin(note);
+        else { if (note) msg.textContent = note; showPassword(); }
       }
 
       if (!LOCK_URL || stillUnlocked()){ finish(); return; }
 
       /* is the lock switched on in the sheet right now? */
-      ask("check", "1")
+      ask({ check: "1" })
         .then(j => { if (j && j.locked === false) finish(); else showForm(); })
         .catch(() => showForm("Can't reach the password check. Try again in a minute."));
 
@@ -305,10 +396,14 @@
         e.preventDefault();
         const guess = input.value.trim();
         if (!guess) return;
+        if (NEED_SIGNIN && !idToken){ showSignin(); return; }
         go.disabled = true; msg.textContent = "";
-        ask("p", guess)
+        ask(NEED_SIGNIN ? { p: guess, t: idToken } : { p: guess })
           .then(j=>{
             if (j && j.ok){ rememberUnlock(); finish(); return; }
+            /* Google's sign-in note lasts an hour; if it ran out, or the
+               script couldn't confirm it, just ask them to sign in again */
+            if (j && j.signin){ showSignin("Please sign in again."); return; }
             const n = LOCK_LINES.length;
             const i = tries < n ? tries : n - 3 + ((tries - n) % 3);
             tries++;

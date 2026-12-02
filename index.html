@@ -147,14 +147,10 @@
     display:grid; grid-template-columns:repeat(var(--cols), minmax(0,1fr));
     gap:10px 2px;
   }
-  /* compact: smaller icons, tighter spacing, same look */
-  body.compact .board{--colw:86px; gap:2px 0;}
-  body.compact .tile{padding:9px 2px 8px; gap:7px;}
-  body.compact .badge{width:42px; height:42px;}
-  body.compact .badge .mono{font-size:20px;}
-  body.compact .badge.fav img{width:25px; height:25px;}
-  body.compact .add-tile .badge svg{width:18px; height:18px;}
-  body.compact .label{font-size:10.5px; max-width:78px;}
+  /* compact: same icon and text size, just less space around them */
+  body.compact .board{--colw:80px; gap:0;}
+  body.compact .tile{padding:7px 1px 5px; gap:6px;}
+  body.compact .label{max-width:76px;}
   .tile{
     position:relative;
     display:flex; flex-direction:column; align-items:center; gap:10px;
